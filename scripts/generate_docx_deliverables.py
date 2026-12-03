@@ -14,6 +14,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parent.parent
+GUIDE_IMAGES = ROOT / "docs" / "guide_images"
 
 
 def set_cell_shading(cell, hex_color: str) -> None:
@@ -203,6 +204,56 @@ def add_styled_table(doc: Document, headers: list[str], rows: list[list[str]], c
             r.bold = (c_idx == 0)
             r.font.name = "Times New Roman"
             r.font.size = Pt(11)
+    doc.add_paragraph().paragraph_format.space_after = Pt(3)
+
+
+def add_image_grid(
+    doc: Document,
+    items: list[tuple[Path, str]],
+    cols: int = 3,
+    img_width_cm: float = 5.2,
+) -> None:
+    existing = [(p, cap) for p, cap in items if p.exists()]
+    if not existing:
+        return
+    num_rows = (len(existing) + cols - 1) // cols
+    tbl = doc.add_table(rows=num_rows, cols=cols)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+
+    tbl_pr = tbl._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{side}")
+        el.set(qn("w:val"), "none")
+        borders.append(el)
+    tbl_pr.append(borders)
+
+    col_width_cm = 16.7 / cols
+    for r_idx in range(num_rows):
+        row = tbl.rows[r_idx]
+        tr_pr = row._tr.get_or_add_trPr()
+        tr_pr.append(OxmlElement("w:cantSplit"))
+        for c_idx in range(cols):
+            cell = row.cells[c_idx]
+            cell.width = Cm(col_width_cm)
+            idx = r_idx * cols + c_idx
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.space_before = Pt(3)
+            p.paragraph_format.space_after = Pt(2)
+            if idx < len(existing):
+                img_path, caption = existing[idx]
+                run_img = p.add_run()
+                run_img.add_picture(str(img_path), width=Cm(img_width_cm))
+                p_cap = cell.add_paragraph()
+                p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_cap.paragraph_format.space_before = Pt(2)
+                p_cap.paragraph_format.space_after = Pt(5)
+                rc = p_cap.add_run(caption)
+                rc.italic = True
+                rc.font.name = "Times New Roman"
+                rc.font.size = Pt(9.5)
+                rc.font.color.rgb = RGBColor(0x33, 0x41, 0x55)
     doc.add_paragraph().paragraph_format.space_after = Pt(3)
 
 
@@ -535,11 +586,30 @@ def build_guide_docx() -> Path:
     add_bullet(doc, "Cách tự kiểm tra trình độ ngay trong app (Pre-test 15 câu): ", "Vào tab Thống kê → cuộn đến thẻ \"Đo lường đối chứng KHKT (Pre / Post-test 15 câu)\" → bấm \"Làm Pre-test\". Chọn phạm vi từng cấp độ (ví dụ B1 hoặc B2) rồi trả lời 15 câu trắc nghiệm. Quy tắc gợi ý: đạt >= 80% (12/15 câu trở lên) thì nâng lên 1 cấp cao hơn; đạt 50%–75% thì học đúng cấp đó; dưới 50% nên lùi 1 cấp để củng cố nền tảng.")
     add_bullet(doc, "Đặt trình độ mục tiêu trên Trang chủ: ", "Quay về tab Trang chủ → mục \"Trình độ của bạn (A1 – C2)\" → chạm chọn đúng chip A1 / A2 / B1 / B2 / C1 / C2. Hệ thống sẽ tự động ưu tiên chọn các từ mới thuộc trình độ này khi bạn mở khóa điện thoại.")
 
-    add_h2(doc, "5.2. Cách xoá hết từ mặc định (xoá các cấp quá dễ hoặc xoá sạch kho cũ)")
+    add_h2(doc, "5.2. Cách xoá hết từ mặc định (Xoá nhanh 2 bước hoặc Xoá theo cấp độ)")
     add_para(
         doc,
         [
-            ("Nếu bạn muốn loại bỏ toàn bộ từ vựng cũ/dễ để chỉ học từ ở trình độ mới, hãy làm theo các bước sau:", False, False),
+            ("Cách 1 — Xoá nhanh bằng nút \"Xoá toàn bộ từ\" (2 bước nhắc nhở bảo vệ dữ liệu):", True, False),
+        ],
+    )
+    add_bullet(doc, "Bước 1: ", "Chuyển sang tab Từ vựng ở thanh đáy → nhấn nút chữ đỏ \"Xoá toàn bộ từ\".")
+    add_bullet(doc, "Bước 2 (Nhắc nhở 1/2): ", "Hệ thống hỏi xác nhận xoá toàn bộ các từ chưa chọn đúng (tự động giữ lại toàn bộ từ Tự thêm và các từ đã từng chọn trắc nghiệm đúng). Bấm \"Xoá (N từ)\" để xác nhận hoặc \"Hủy\" nếu đổi ý.")
+    add_bullet(doc, "Bước 3 (Nhắc nhở 2/2): ", "Nếu vẫn còn từ đã từng chọn trắc nghiệm đúng, hộp thoại thứ 2 tự động hiện ra. Bạn có thể bấm \"Giữ lại\" (khuyên dùng để giữ lịch ôn SM-2) hoặc bấm \"Xoá luôn\" để dọn sạch toàn bộ kho cũ (từ Tự thêm vẫn giữ nguyên 100%).")
+    add_image_grid(
+        doc,
+        [
+            (GUIDE_IMAGES / "Buoc_1_Mo_Xoa_Toan_Bo.png", "Bước 1: Nhấn 'Xoá toàn bộ từ'"),
+            (GUIDE_IMAGES / "Buoc_2_Nhac_Nho_1.png", "Bước 2: Xác nhận Nhắc nhở 1/2"),
+            (GUIDE_IMAGES / "Buoc_3_Nhac_Nho_2.png", "Bước 3: Chọn Giữ lại hoặc Xoá luôn"),
+        ],
+        cols=3,
+        img_width_cm=5.2,
+    )
+    add_para(
+        doc,
+        [
+            ("Cách 2 — Xoá có chọn lọc theo từng cấp độ A1–C2 hoặc từ loại (\"- Xoá bớt từ\"):", True, False),
         ],
     )
     add_bullet(doc, "Bước 1: ", "Chuyển sang tab Từ vựng → bấm nút chữ đỏ \"- Xoá bớt từ\" ở hàng nút phía trên.")
@@ -580,9 +650,30 @@ def build_guide_docx() -> Path:
     add_bullet(doc, "4. Nghĩa chính (bắt buộc) *: ", "Nhập 1 nghĩa tiếng Việt ngắn gọn, rõ ràng để hiển thị làm đáp án trắc nghiệm.")
     add_bullet(doc, "5. Các nghĩa khác, IPA & Câu ví dụ (tùy chọn): ", "Bấm \"+ Thêm nghĩa\" để thêm nhiều nghĩa phụ; nhập IPA và câu ví dụ (nếu câu ví dụ chứa từ tiếng Anh đang thêm, app có thể tự động dùng làm câu hỏi điền từ Cloze ____). Cuối cùng bấm \"Lưu từ\" — từ mới sẽ có nhãn màu xanh \"Tự thêm\".")
 
-    add_h2(doc, "6.3. Cách 3 — Nhập nhanh nhiều dòng cùng lúc (+ Nhập nhanh)")
-    add_bullet(doc, "Thao tác: ", "Tại tab Từ vựng → bấm \"+ Nhập nhanh\" → dán danh sách nhiều từ (mỗi dòng 1 từ) rồi bấm \"Nhập danh sách\".")
-    add_bullet(doc, "Định dạng chuẩn mỗi dòng: ", "từ, từ_loại (noun/verb/adj/adv/phrase), nghĩa_chính; nghĩa_phụ_1; nghĩa_phụ_2 (ví dụ: algorithm, noun, thuật toán; giải thuật).")
+    add_h2(doc, "6.3. Cách 3 — Nhập nhanh nhiều từ bằng Prompt AI từ ảnh/tài liệu (+ Nhập nhanh)")
+    add_para(
+        doc,
+        [
+            ("Bạn có thể chụp ảnh sách giáo khoa, đề thi, ghi chú viết tay hoặc gửi đoạn văn bất kỳ cho AI (Gemini, ChatGPT...) trích xuất thành danh sách từ vựng đầy đủ rồi dán vào app theo 6 bước trực quan sau:", False, False),
+        ],
+    )
+    add_bullet(doc, "Bước 1 – 2 (Mở & Chép Prompt AI): ", "Tại tab Từ vựng → bấm \"+ Nhập nhanh\" → bấm \"Chép prompt AI\" (hoặc bấm trực tiếp nút \"Chép prompt AI\" ngay ngoài tab Từ vựng) để sao chép câu lệnh chuẩn có sẵn ràng buộc không tự bịa từ.")
+    add_bullet(doc, "Bước 3 – 4 (Gửi AI & Sao chép kết quả): ", "Mở Gemini/ChatGPT → bấm dấu '+' đính kèm ảnh hoặc tài liệu, dán Prompt vào ô chat rồi bấm Gửi. Khi AI trả về danh sách 6 cột, bấm biểu tượng Sao chép bên dưới câu trả lời.")
+    add_bullet(doc, "Bước 5 – 6 (Dán & Nhập vào kho học): ", "Quay lại hộp thoại Nhập nhanh trong UnlockVocab → bấm \"Dán từ bộ nhớ\" → bấm \"Nhập danh sách\". Các từ mới tự gắn nhãn \"Tự thêm\" kèm đủ IPA, CEFR, nghĩa chính/phụ và câu ví dụ.")
+    add_bullet(doc, "Định dạng hỗ trợ (nếu tự gõ thủ công): ", "Hỗ trợ chuẩn 6 cột \"từ | từ_loại | nghĩa_chính; nghĩa_phụ | /IPA/ | CEFR | ví dụ\" hoặc 3 cột gọn \"từ, từ_loại, nghĩa_chính; nghĩa_phụ\".")
+    add_image_grid(
+        doc,
+        [
+            (GUIDE_IMAGES / "Buoc_4_Mo_Nhap_Nhanh.png", "Bước 4: Mở '+ Nhập nhanh'"),
+            (GUIDE_IMAGES / "Buoc_5_Chep_Prompt_AI.png", "Bước 5: Bấm 'Chép prompt AI'"),
+            (GUIDE_IMAGES / "Buoc_6_Gui_Anh_Va_Prompt_Cho_AI.png", "Bước 6: Gửi ảnh + Prompt cho AI"),
+            (GUIDE_IMAGES / "Buoc_7_Sao_Chep_Ket_Qua_AI.png", "Bước 7: Sao chép kết quả 6 cột"),
+            (GUIDE_IMAGES / "Buoc_8_Dan_Va_Nhap_Danh_Sach.png", "Bước 8: Bấm 'Dán từ bộ nhớ' → 'Nhập'"),
+            (GUIDE_IMAGES / "Buoc_9_Ket_Qua_Kho_Tu.png", "Bước 9: Đủ IPA, CEFR, Ví dụ & Nghe"),
+        ],
+        cols=3,
+        img_width_cm=5.2,
+    )
 
     add_h2(doc, "6.4. Cách 4 — Đưa vào kho học 1 chạm từ tab Từ điển")
     add_bullet(doc, "Thao tác: ", "Khi đang tra từ tại tab Từ điển, bấm trực tiếp nút \"+ Học\" trên thẻ kết quả (hoặc mở chi tiết từ rồi bấm \"+ Đưa vào kho học\"). Nút sẽ chuyển thành \"Đã có\" / \"Đã có trong kho học\".")
