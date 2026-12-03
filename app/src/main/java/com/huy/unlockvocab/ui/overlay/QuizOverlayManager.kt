@@ -10,8 +10,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -22,6 +23,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import com.huy.unlockvocab.audio.TtsSpeaker
 import com.huy.unlockvocab.data.VocabRepository
 import com.huy.unlockvocab.data.db.PosTag
 import com.huy.unlockvocab.data.db.QuizQuestion
@@ -29,10 +32,10 @@ import com.huy.unlockvocab.data.db.ResolvedPromptType
 import com.huy.unlockvocab.data.db.ReviewOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * Displays a fast, lightweight WindowManager overlay quiz card on screen unlock.
@@ -53,35 +56,40 @@ class QuizOverlayManager(private val context: Context) {
     private var currentQuestion: QuizQuestion? = null
     private var shownAtMs: Long = 0L
     private var isAnswered: Boolean = false
-    private var tts: TextToSpeech? = null
-    private var ttsReady: Boolean = false
+    private val ttsSpeaker = TtsSpeaker.getInstance(appContext)
+    private var showJob: Job? = null
+    private var showSessionId: Long = 0L
+    private var lastMutedToastAtMs: Long = 0L
 
     init {
-        initTts()
+        ttsSpeaker.warmUp()
     }
 
-    private fun initTts() {
-        try {
-            tts = TextToSpeech(appContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val res = tts?.setLanguage(Locale.US)
-                    ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
-                }
+    fun speak(word: String, isUserInitiated: Boolean = false) {
+        if (isUserInitiated && isMediaSilentWithoutHeadphones()) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastMutedToastAtMs > 3_000L) {
+                lastMutedToastAtMs = now
+                Toast.makeText(
+                    appContext,
+                    "Âm lượng Media đang tắt (0) — tăng âm lượng để nghe phát âm",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "TTS init skipped: ${e.message}")
         }
+        ttsSpeaker.speak(
+            word = word,
+            tagPrefix = "unlock_vocab",
+            onFailure = if (isUserInitiated) {
+                { msg -> Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show() }
+            } else {
+                null
+            }
+        )
     }
 
-    fun speak(word: String) {
-        if (ttsReady) {
-            tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "unlock_vocab_${word}")
-        }
-    }
-
-    fun canAutoPlayAudio(): Boolean {
-        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val hasHeadphones = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
+    private fun hasHeadphonesConnected(audio: AudioManager): Boolean =
+        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
             dev.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 dev.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                 dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
@@ -89,9 +97,19 @@ class QuizOverlayManager(private val context: Context) {
                 dev.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
         }
-        if (hasHeadphones) return true
+
+    fun canAutoPlayAudio(): Boolean {
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (hasHeadphonesConnected(audio)) return true
         return audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+            !audio.isStreamMute(AudioManager.STREAM_MUSIC) &&
             audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0
+    }
+
+    private fun isMediaSilentWithoutHeadphones(): Boolean {
+        val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return !hasHeadphonesConnected(audio) &&
+            (audio.isStreamMute(AudioManager.STREAM_MUSIC) || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0)
     }
 
     fun showNextQuiz(isManualTest: Boolean = false) {
@@ -99,17 +117,24 @@ class QuizOverlayManager(private val context: Context) {
             Log.w(TAG, "Overlay permission missing, cannot show quiz")
             return
         }
-        if (rootView != null) {
+        if (rootView != null || showJob?.isActive == true) {
             return
         }
 
+        ttsSpeaker.ensureHealthy()
         val allowAutoAudio = canAutoPlayAudio()
-        scope.launch {
+        val session = ++showSessionId
+        showJob = scope.launch {
             val question = withContext(Dispatchers.IO) {
                 repository.buildNextQuizQuestion(allowAutoAudio = allowAutoAudio)
             } ?: return@launch
 
+            if (session != showSessionId || rootView != null) {
+                return@launch
+            }
             if (!isManualTest) {
+                val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (!pm.isInteractive) return@launch
                 repository.settingsStore.recordQuizShown()
             }
             displayOverlay(question, allowAutoAudio)
@@ -286,7 +311,7 @@ class QuizOverlayManager(private val context: Context) {
                 setStroke(dp(1), Color.parseColor("#BFDBFE"))
             }
             setOnClickListener {
-                speak(question.word.word)
+                speak(question.word.word, isUserInitiated = true)
             }
         }
         wordRow.addView(speakBtn)
@@ -453,7 +478,11 @@ class QuizOverlayManager(private val context: Context) {
             windowManager.addView(root, layoutParams)
             rootView = root
             if (question.promptType == ResolvedPromptType.LISTEN_TO_VI && allowAutoAudio) {
-                mainHandler.postDelayed({ speak(question.word.word) }, 120L)
+                mainHandler.postDelayed({
+                    if (rootView === root) {
+                        speak(question.word.word, isUserInitiated = false)
+                    }
+                }, 120L)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to attach overlay view: ${e.message}", e)
@@ -470,12 +499,17 @@ class QuizOverlayManager(private val context: Context) {
         }
 
     fun dismiss(recordDismiss: Boolean = false) {
+        showSessionId++
+        showJob?.cancel()
+        showJob = null
+        mainHandler.removeCallbacksAndMessages(null)
+        ttsSpeaker.cancelPendingAndStop()
+
         val view = rootView ?: return
         val q = currentQuestion
         val elapsed = (System.currentTimeMillis() - shownAtMs).coerceAtLeast(0L)
         rootView = null
         currentQuestion = null
-        mainHandler.removeCallbacksAndMessages(null)
 
         try {
             windowManager.removeViewImmediate(view)
@@ -495,11 +529,7 @@ class QuizOverlayManager(private val context: Context) {
 
     fun destroy() {
         dismiss(recordDismiss = false)
-        try {
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Exception) {
-        }
+        ttsSpeaker.shutdown()
     }
 
     companion object {

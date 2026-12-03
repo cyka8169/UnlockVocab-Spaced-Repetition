@@ -6,9 +6,9 @@
 
 ## 1. Trạng thái tổng quan hiện tại
 
-- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.4-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
+- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.5-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
 - **Nhánh Git chính:** `main` (đồng bộ remote `https://github.com/cyka8169/UnlockVocab-Spaced-Repetition.git` — Private)
-- **Mốc Git hiện tại:** `v1.5.4-khkt`
+- **Mốc Git hiện tại:** `v1.5.5-khkt`
 - **Thiết bị thật kiểm thử:** Samsung Galaxy A04s (`SM_A047F`, Android 14 / API 34, ADB serial `R58TA1ESSZN`) & Xiaomi Redmi Note 14 5G (`24094RAD4G`, Android 15 / API 35, HyperOS 2.0 `OS2.0`, ADB serial `4DLZFIYXFMWGU44T`).
 - **Công cụ trên máy:** JDK 17 (`17.0.21.0.2+1-LTS`), Android SDK (`android-34` đến `android-37.0`), Gradle Wrapper `9.1.0` (AGP `9.0.1`, Compose BOM `2026.03.01`), Git `2.56.0`, `scrcpy 5.0.1`, Python `3.12.10`.
 
@@ -226,6 +226,26 @@
     - Cài đè `app-release.apk` thành công; giao diện Trang chủ giữ nguyên tiêu đề `"Quyền chạy nền (Android / Samsung)"` gọn trên `360dp` (không hiển thị các dòng riêng của Xiaomi), thẻ Bản quyền hiển thị `v1.5.4-khkt (Release R8)` & `325F191DA7D70180`.
     - `UnlockService` (`pid=28135`, `isForeground=true`, `types=40000000`) & job watchdog `#u0a221/2041` (`PERIODIC +15m`, `PERSISTED`) hoạt động ổn định; khóa/mở khóa màn hình thật ghi nhận `Unlock event [ACTION_USER_PRESENT] -> shouldShow=true`, tự bật thẻ Overlay `department (noun)` và chạm ngoài tắt ngay; `CoreSelfTester` đạt `[SELF_TEST_PASS] Passed 11/11 checks`, `0` lỗi `AndroidRuntime:E`.
   - Xuất lại bộ 3 tệp bàn giao ở thư mục gốc: `Gioi_Thieu_San_Pham_UnlockVocab.docx` (`44,699 bytes`), `Huong_Dan_Su_Dung_UnlockVocab.docx` (`48,266 bytes`), `UnlockVocab.apk` (`4,236,381 bytes`).
+
+### Mốc `v1.5.5-khkt` (Khắc phục lỗi mất phát âm TTS trên Overlay trắc nghiệm sau nhiều ngày chạy nền & thao tác thoát nhanh)
+- [x] **Chẩn đoán nguyên nhân trên máy thật Xiaomi Redmi Note 14 5G (`4DLZFIYXFMWGU44T`, Android 15 / HyperOS 2.0):**
+  - `UnlockService` duy trì liên tục **12 ngày** trong cùng `PID 17010`, trong khi `com.google.android.tts` (`GoogleTtsService`) bị hệ thống khởi động lại (`createTime=-20m21s`) và `dumpsys activity services com.google.android.tts` cho thấy không còn binder connection từ `com.huy.unlockvocab`.
+  - Logcat PID `17010` ghi nhận 15 lần liên tiếp `W TextToSpeech: speak failed: not bound to TTS engine` khi người dùng bấm nút `Nghe` trên thẻ Overlay; tab `Từ vựng` và `Từ điển` vẫn đọc được do `MainActivity` tạo instance `TextToSpeech` mới theo vòng đời Activity, còn `QuizOverlayManager` chỉ gọi `initTts()` một lần duy nhất trong `UnlockService.onCreate()`, giữ `ttsReady = true` mãi mãi và bỏ qua kết quả `ERROR (-1)` của `speak(...)`.
+- [x] **Xây dựng bộ phát âm tự phục hồi `TtsSpeaker` & xử lý race condition thoát nhanh (`AndroidManifest.xml`, `audio/TtsSpeaker.kt`, `QuizOverlayManager.kt`, `MainActivity.kt`, `app/build.gradle.kts`):**
+  - Thêm `<queries>` cho `android.intent.action.TTS_SERVICE` trong `AndroidManifest.xml` (chuẩn Android 11+ / `targetSdk 35`).
+  - Tạo `TtsSpeaker.kt`: singleton tuần tự trên Main Looper dùng chung cho Overlay và `MainActivity`, cấu hình `AudioAttributes(USAGE_MEDIA, CONTENT_TYPE_SPEECH)`, fallback locale (`Locale.US` → `Locale.UK` → `Locale.ENGLISH`), kiểm tra sức khỏe binder (`ensureHealthy` qua `isLanguageAvailable`), tự phát hiện lỗi `speak() != SUCCESS`, `UtteranceProgressListener.onError`, hoặc timeout khởi tạo để teardown, rebind lại engine và tự phát lại từ đang chờ.
+  - Cập nhật `QuizOverlayManager.kt`: thêm `showJob`/`showSessionId` và hủy coroutine + pending TTS (`cancelPendingAndStop()`) ngay trong `dismiss()` để tránh phát âm dư hoặc đè phiên khi khóa/thoát cực nhanh; kiểm tra thêm `isStreamMute(STREAM_MUSIC)` trong `canAutoPlayAudio()`, và hiện Toast nhắc nhẹ khi người dùng bấm `Nghe` lúc Media = 0 và không đeo tai nghe.
+  - Cập nhật `MainActivity.kt` dùng chung `TtsSpeaker` (chỉ gọi `cancelPendingAndStop()` trong `onDestroy()` để không tắt engine của `UnlockService`).
+  - Nâng `versionCode = 10`, `versionName = "1.5.5-khkt"`.
+- [x] **Build Release R8, Kiểm tra `classes.dex` & Kiểm thử thực tế trên Redmi Note 14 5G (`4DLZFIYXFMWGU44T`):**
+  - `.\gradlew.bat assembleDebug assembleRelease --console=plain` thành công (`BUILD SUCCESSFUL in 8m 14s`), xuất `app-release.apk` (`4,236,453 bytes`, SHA-256 `2F3FC0165854BB7CFE6BCFDAB4F3EC7A9D58EFC75E1D75213255D69448827715`); kiểm tra `classes.dex` xác nhận 9/9 chuỗi nhạy cảm đều **HIDDEN** (`False`).
+  - Cài đè tại chỗ (`adb install -r`, giữ nguyên dữ liệu học 50 từ / 68% đã nhớ / 434 lượt thoát nhanh của Huy):
+    1. *Thẻ Bản quyền & `CoreSelfTester`:* Hiển thị `v1.5.5-khkt (Release R8)` & `325F191DA7D70180`; chạy `CoreSelfTester` đạt `[SELF_TEST_PASS] Passed 11/11 checks`, `0` lỗi `AndroidRuntime:E`.
+    2. *Tái hiện đứt binder trước khi mở Overlay (`am force-stop com.google.android.tts`):* `UnlockService` giữ nguyên `PID 16000`; khi mở Overlay, `TtsSpeaker` tự bắt `TTS binder unhealthy on probe, rebinding proactively`, rebind `gen=2` (`TTS ready (gen=2, locale=en_US)`), bấm `Nghe` phát bình thường không lỗi `not bound`.
+    3. *Tái hiện đứt binder NGAY KHI Overlay đang mở:* Giết `com.google.android.tts` rồi bấm `Nghe` trên thẻ Overlay đang hiển thị → lần gọi đầu bắt `TTS speak failed (code=-1) for 'tug', rebinding engine`, tự động rebind `gen=3` (`TTS ready (gen=3, locale=en_US)`) và phát lại từ `'tug'` ngay khi sẵn sàng.
+    4. *Thói quen tắt chuông (`VIBRATE`), mở khóa bằng PIN `15963` & thoát nhanh:* Chế độ `Luyện nghe → Việt` khi `VIBRATE` hiện đúng nhắc `"Máy đang Im lặng/Rung — bấm 'Nghe' khi sẵn sàng:"` và bấm `Nghe` hoạt động tốt; khóa & mở khóa bằng PIN ở `NORMAL` tự bật thẻ Overlay (`Unlock event [KEYGUARD_UNLOCKED] -> shouldShow=true`) và chạm ngoài đóng ngay.
+    5. *Tab `Từ vựng` & `Từ điển`:* Bấm nút `Nghe` trên cả 2 tab qua `TtsSpeaker` dùng chung hoạt động bình thường, `0` lỗi `AndroidRuntime:E`.
+  - Đồng bộ tài liệu và xuất lại bộ 3 tệp bàn giao ở thư mục gốc (`Gioi_Thieu_San_Pham_UnlockVocab.docx`, `Huong_Dan_Su_Dung_UnlockVocab.docx`, `UnlockVocab.apk` `4,236,453 bytes`).
 
 ---
 

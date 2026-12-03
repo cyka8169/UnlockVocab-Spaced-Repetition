@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.huy.unlockvocab.audio.TtsSpeaker
 import com.huy.unlockvocab.data.VocabRepository
 import com.huy.unlockvocab.data.db.StatsSummary
 import com.huy.unlockvocab.security.IntegrityStatus
@@ -45,21 +45,15 @@ import com.huy.unlockvocab.ui.vocab.VocabScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
+    private lateinit var ttsSpeaker: TtsSpeaker
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        tts = TextToSpeech(applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val res = tts?.setLanguage(Locale.US)
-                ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
-            }
-        }
+        ttsSpeaker = TtsSpeaker.getInstance(applicationContext)
+        ttsSpeaker.warmUp()
 
         setContent {
             MaterialTheme {
@@ -90,6 +84,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 fun refreshAll() {
+                    ttsSpeaker.ensureHealthy()
                     hasOverlay = Settings.canDrawOverlays(context)
                     hasNotif = hasNotificationPermission(context)
                     ignoringBattery = isIgnoringBatteryOptimizations(context)
@@ -255,8 +250,8 @@ class MainActivity : ComponentActivity() {
                             1 -> VocabScreen(
                                 repository = repository,
                                 onSpeakWord = { w ->
-                                    if (ttsReady) {
-                                        tts?.speak(w, TextToSpeech.QUEUE_FLUSH, null, "vocab_$w")
+                                    ttsSpeaker.speak(w, tagPrefix = "vocab") { msg ->
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 onWordListChanged = { refreshAll() }
@@ -265,8 +260,8 @@ class MainActivity : ComponentActivity() {
                             2 -> DictionaryScreen(
                                 repository = repository,
                                 onSpeakWord = { w ->
-                                    if (ttsReady) {
-                                        tts?.speak(w, TextToSpeech.QUEUE_FLUSH, null, "dict_$w")
+                                    ttsSpeaker.speak(w, tagPrefix = "dict") { msg ->
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 onAddedToStudy = { refreshAll() }
@@ -284,11 +279,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        try {
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Exception) {
-        }
+        ttsSpeaker.cancelPendingAndStop()
         super.onDestroy()
     }
 }
