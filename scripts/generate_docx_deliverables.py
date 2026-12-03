@@ -216,8 +216,8 @@ def build_intro_docx() -> Path:
             "Lĩnh vực: Sáng tạo Khoa học Kỹ thuật (KHKT) & Hội thi Tin học trẻ bảng D",
             "Nhóm tác giả: Trần Tiến Huy (huyerror666@gmail.com) & Nguyễn Minh Thư (nguyenminhthu20071982@gmail.com)",
             "Nền tảng: Android Native (Kotlin, Jetpack Compose, SQLite 2 lớp) • Hoạt động Offline 100%",
-            "Phiên bản phát hành: v1.5.6-khkt (Release R8, 4,04 MiB / 4.236.457 bytes • SHA-256 chứng thư ký: 325F191DA7D70180)",
-            "SHA-256 tệp APK: CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB",
+            "Phiên bản phát hành: v1.5.7-khkt (Release R8, 4,04 MiB / 4.236.457 bytes • SHA-256 chứng thư ký: 325F191DA7D70180)",
+            "SHA-256 tệp APK: EA0D4DFD984729230DB5DA57DB8C32449181FD280E096B8F216F4B26C4C48021",
         ],
     )
     add_callout(
@@ -364,8 +364,8 @@ def build_guide_docx() -> Path:
         "Cẩm nang toàn diện cho người dùng (Offline 100% • Android 8.0 – Android 15)",
         [
             "Nhóm tác giả: Trần Tiến Huy (huyerror666@gmail.com) & Nguyễn Minh Thư (nguyenminhthu20071982@gmail.com)",
-            "Tệp bộ cài đi kèm: UnlockVocab.apk — v1.5.6-khkt (Release R8, 4.236.457 bytes • ID: com.huy.unlockvocab)",
-            "SHA-256 tệp APK: CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB",
+            "Tệp bộ cài đi kèm: UnlockVocab.apk — v1.5.7-khkt (Release R8, 4.236.457 bytes • ID: com.huy.unlockvocab)",
+            "SHA-256 tệp APK: EA0D4DFD984729230DB5DA57DB8C32449181FD280E096B8F216F4B26C4C48021",
             "SHA-256 chứng thư ký chính chủ: 325F191DA7D70180 • Đã kiểm thử thực tế trên Samsung Galaxy A04s (Android 14) & Xiaomi Redmi Note 14 5G (Android 15 / HyperOS 2.0)",
         ],
     )
@@ -618,7 +618,7 @@ def build_guide_docx() -> Path:
     add_bullet(doc, "Xuất 3 tệp dữ liệu CSV phục vụ báo cáo KHKT: ", "Bấm \"Xuất log CSV\" (unlockvocab_review_logs.csv), \"Xuất kho từ CSV\" (unlockvocab_study_words.csv) hoặc \"Xuất KHKT Test CSV\" (unlockvocab_pre_post_tests.csv) để lưu và chia sẻ số liệu (mỗi tệp đều gắn cột origin_watermark xác thực nguồn gốc).")
 
     add_h2(doc, "7.6. Thẻ Bản quyền & Xác thực tác giả (Cuối tab Trang chủ)")
-    add_bullet(doc, "Kiểm tra bản chính chủ: ", "Thẻ cuối Trang chủ hiển thị nhóm đồng tác giả (Trần Tiến Huy & Nguyễn Minh Thư), mã gói gốc com.huy.unlockvocab • v1.5.6-khkt (Release R8), chữ ký SHA-256: 325F191DA7D70180 (Chính chủ • Đã xác thực SQLite & APK) và dòng ghi công nguồn dữ liệu mở. Nếu tệp APK bị đóng gói lại trái phép, ứng dụng sẽ hiện cảnh báo đỏ và khóa bật thẻ Overlay.")
+    add_bullet(doc, "Kiểm tra bản chính chủ: ", "Thẻ cuối Trang chủ hiển thị nhóm đồng tác giả (Trần Tiến Huy & Nguyễn Minh Thư), mã gói gốc com.huy.unlockvocab • v1.5.7-khkt (Release R8), chữ ký SHA-256: 325F191DA7D70180 (Chính chủ • Đã xác thực SQLite & APK) và dòng ghi công nguồn dữ liệu mở. Nếu tệp APK bị đóng gói lại trái phép, ứng dụng sẽ hiện cảnh báo đỏ và khóa bật thẻ Overlay.")
 
     add_h1(doc, "8. Xử lý một số tình huống thường gặp (FAQ)")
     add_bullet(doc, "Làm sao đóng thẻ câu hỏi sau khi đã chọn đáp án và đọc xong giải thích? ", "Bạn chỉ cần chạm vào vùng nền tối bên ngoài khung thẻ trắng (phía trên, phía dưới hoặc hai bên lề màn hình) hoặc bấm nút Quay lại trên điện thoại. Chạm vào phần chữ hay hộp giải thích bên trong thẻ sẽ không làm thẻ đóng nhầm.")

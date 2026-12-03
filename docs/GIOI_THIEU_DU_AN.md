@@ -2,7 +2,7 @@
 
 > **Lĩnh vực dự thi:** Khoa học Kỹ thuật (KHKT) & Hội thi Tin học trẻ bảng D (Phần mềm sáng tạo)  
 > **Nền tảng:** Android Native (Kotlin + Jetpack Compose + SQLite 2 lớp, Offline 100%)  
-> **Phiên bản phát hành:** `v1.5.6-khkt` (Release R8, `4,04 MiB` / `4.236.457 bytes` • SHA-256 tệp APK: `CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB` • SHA-256 chứng thư ký: `325F191DA7D70180`)  
+> **Phiên bản phát hành:** `v1.5.7-khkt` (Release R8, `4,04 MiB` / `4.236.457 bytes` • SHA-256 tệp APK: `EA0D4DFD984729230DB5DA57DB8C32449181FD280E096B8F216F4B26C4C48021` • SHA-256 chứng thư ký: `325F191DA7D70180`)  
 > **Nhóm tác giả:**  
 > - **Trần Tiến Huy** (`huyerror666@gmail.com`) — Kiến trúc hệ thống, thiết kế kỹ thuật, lập trình Android Native (Kotlin, Jetpack Compose, SQLite 2 lớp, Foreground Service/Overlay, bảo mật R8) & kiểm thử đóng gói sản phẩm.  
 > - **Nguyễn Minh Thư** (`nguyenminhthu20071982@gmail.com`) — Đóng góp ý tưởng và góp ý hoàn thiện bộ dữ liệu từ điển, phương pháp Spaced Repetition cùng các tính năng hỗ trợ trải nghiệm người học.
