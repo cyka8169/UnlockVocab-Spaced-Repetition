@@ -724,11 +724,203 @@ def build_guide_docx() -> Path:
     return out_path
 
 
+def build_quick_guide_docx() -> Path:
+    doc = Document()
+    for sec in doc.sections:
+        sec.top_margin = Cm(1.1)
+        sec.bottom_margin = Cm(1.1)
+        sec.left_margin = Cm(1.4)
+        sec.right_margin = Cm(1.4)
+
+    normal = doc.styles["Normal"]
+    normal.font.name = "Segoe UI"
+    normal._element.rPr.rFonts.set(qn("w:eastAsia"), "Segoe UI")
+    normal.font.size = Pt(10.5)
+    normal.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+    normal.paragraph_format.line_spacing = 1.15
+    normal.paragraph_format.space_after = Pt(2.5)
+
+    def q_h1(text: str) -> None:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(7)
+        p.paragraph_format.space_after = Pt(2.5)
+        p.paragraph_format.keep_with_next = True
+        r = p.add_run(text)
+        r.bold = True
+        r.font.name = "Segoe UI"
+        r.font.size = Pt(12)
+        r.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+
+    def q_bullet(lead: str, body: str) -> None:
+        p = doc.add_paragraph(style="List Bullet")
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.line_spacing = 1.15
+        if lead:
+            r1 = p.add_run(lead)
+            r1.bold = True
+            r1.font.name = "Segoe UI"
+            r1.font.size = Pt(10.2)
+        r2 = p.add_run(body)
+        r2.font.name = "Segoe UI"
+        r2.font.size = Pt(10.2)
+
+    def q_grid(items: list[tuple[Path, str]], img_width_cm: float) -> None:
+        existing = [(p, cap) for p, cap in items if p.exists()]
+        if not existing:
+            return
+        cols = 3
+        num_rows = (len(existing) + cols - 1) // cols
+        tbl = doc.add_table(rows=num_rows, cols=cols)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl_pr = tbl._tbl.tblPr
+        borders = OxmlElement("w:tblBorders")
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            el = OxmlElement(f"w:{side}")
+            el.set(qn("w:val"), "none")
+            borders.append(el)
+        tbl_pr.append(borders)
+        col_w = 18.2 / cols
+        for r_idx in range(num_rows):
+            row = tbl.rows[r_idx]
+            row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+            for c_idx in range(cols):
+                cell = row.cells[c_idx]
+                cell.width = Cm(col_w)
+                idx = r_idx * cols + c_idx
+                p = cell.paragraphs[0]
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.paragraph_format.space_before = Pt(1)
+                p.paragraph_format.space_after = Pt(1)
+                if idx < len(existing):
+                    img_path, caption = existing[idx]
+                    p.add_run().add_picture(str(img_path), width=Cm(img_width_cm))
+                    pc = cell.add_paragraph()
+                    pc.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    pc.paragraph_format.space_before = Pt(1)
+                    pc.paragraph_format.space_after = Pt(2)
+                    rc = pc.add_run(caption)
+                    rc.italic = True
+                    rc.font.name = "Segoe UI"
+                    rc.font.size = Pt(9)
+                    rc.font.color.rgb = RGBColor(0x33, 0x41, 0x55)
+
+    # ===== TRANG 1: CÀI ĐẶT, CẤP QUYỀN & CÁCH HỌC =====
+    pt = doc.add_paragraph()
+    pt.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pt.paragraph_format.space_before = Pt(0)
+    pt.paragraph_format.space_after = Pt(2)
+    rt = pt.add_run("HƯỚNG DẪN SIÊU NHANH UNLOCKVOCAB (v1.5.7-khkt)")
+    rt.bold = True
+    rt.font.name = "Segoe UI"
+    rt.font.size = Pt(15)
+    rt.font.color.rgb = RGBColor(0x1E, 0x3A, 0x8A)
+
+    ps = doc.add_paragraph()
+    ps.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    ps.paragraph_format.space_after = Pt(4)
+    rs = ps.add_run("Học từ vựng mỗi lần mở khóa màn hình • Offline 100% • Miễn phí & Không quảng cáo")
+    rs.italic = True
+    rs.font.name = "Segoe UI"
+    rs.font.size = Pt(10)
+    rs.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
+
+    q_h1("1. Cài đặt file UnlockVocab.apk (chỉ mất 30 giây)")
+    q_bullet("Bước 1: ", "Mở tệp UnlockVocab.apk trên điện thoại Android → nếu máy hỏi, bấm Cài đặt → bật \"Cho phép từ nguồn này\" → bấm Cài đặt.")
+    q_bullet("Nếu Google Play Protect hỏi chặn: ", "Bấm \"Chi tiết khác\" (More details) → chọn \"Vẫn cài đặt\" (Install anyway) do file APK ký số trực tiếp bởi nhóm tác giả.")
+
+    q_h1("2. Cấp quyền 1 lần duy nhất tại tab Trang chủ")
+    q_bullet("Mở app → thẻ \"Quyền chạy nền\": ", "Bấm các nút bên phải từng dòng để tất cả chuyển sang xanh \"Đã cấp / Đã bật\":")
+
+    tbl_perm = doc.add_table(rows=5, cols=2)
+    tbl_perm.alignment = WD_TABLE_ALIGNMENT.CENTER
+    set_table_borders(tbl_perm)
+    perm_rows = [
+        ("Quyền cần bật", "Tác dụng & Cách thao tác nhanh"),
+        ("1. Hiển thị trên ứng dụng khác (Overlay)", "Bắt buộc để bật thẻ trắc nghiệm lúc mở khóa. Chọn UnlockVocab → Bật."),
+        ("2. Thông báo & Tắt tối ưu pin", "Giữ app chạy bền bỉ không bị Android ngủ đông (chọn Không hạn chế / Cho phép)."),
+        ("3. Riêng Xiaomi / Redmi (HyperOS)", "Bật Tự khởi chạy nền (AutoStart) + mở Bảo mật → Khóa ứng dụng 🔒 để tránh nút (X) đóng nhầm."),
+        ("4. Công tắc \"Bật câu hỏi khi mở khóa\"", "Gạt BẬT công tắc chính (bấm \"Test hiện câu hỏi Overlay ngay\" để thử tức thì)."),
+    ]
+    for r_idx, (c0, c1) in enumerate(perm_rows):
+        for c_idx, txt in enumerate((c0, c1)):
+            cell = tbl_perm.cell(r_idx, c_idx)
+            cell.width = Cm(6.4 if c_idx == 0 else 11.8)
+            set_cell_shading(cell, "1E3A8A" if r_idx == 0 else ("F8FAFC" if r_idx % 2 == 0 else "FFFFFF"))
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
+            r = p.add_run(txt)
+            r.bold = (r_idx == 0 or c_idx == 0)
+            r.font.name = "Segoe UI"
+            r.font.size = Pt(9.8)
+            if r_idx == 0:
+                r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+    q_h1("3. Cách học khi mở khóa màn hình")
+    q_bullet("Khi đang rảnh (trả lời): ", "Chạm chọn A / B / C / D → thẻ GIỮ NGUYÊN (không tự tắt) để bạn đọc hộp giải thích + bấm Nghe phát âm → đọc xong chạm vùng tối bên ngoài thẻ để đóng.")
+    q_bullet("Khi đang bận (thoát nhanh): ", "Trước khi chọn đáp án, chạm vào BẤT KỲ chỗ nào ngoài 4 ô A/B/C/D (nền mờ, tiêu đề...) để tắt ngay lập tức — không bị trừ điểm SM-2. Thoát nhanh 2 lần liền trong 10 phút app tự tạm nghỉ 15 phút.")
+
+    q_h1("4. Mẹo dùng nhanh hằng ngày")
+    q_bullet("Chọn trình độ (A1–C2): ", "Ngay trên Trang chủ chọn đúng cấp độ của bạn và bấm \"+ Nạp thêm 50 từ\" nếu muốn học thêm.")
+    q_bullet("Tra Từ điển 50.000 mục: ", "Vào tab Từ điển tra Anh ↔ Việt offline → bấm \"+ Học\" 1 chạm để đưa thẳng vào kho ôn mở khóa.")
+    q_bullet("Không lo phát tiếng nơi công cộng: ", "Khi máy đang Im lặng/Rung hoặc Media = 0 (không đeo tai nghe), app tự tắt phát âm tự động.")
+
+    # ===== TRANG 2: XOÁ TOÀN BỘ TỪ & NHẬP TỪ AI (BƯỚC 1 - 6) =====
+    doc.add_page_break()
+    q_h1("5. Xoá toàn bộ từ cũ (2 bước nhắc nhở — bảo vệ 100% từ Tự thêm)")
+    q_bullet("Mẹo nhanh: ", "Vào tab Từ vựng → nhấn \"Xoá toàn bộ từ\" → Bước 1 xoá từ chưa học; Bước 2 cho phép chọn \"Giữ lại\" các từ đã từng chọn đúng (giữ nguyên lịch ôn SM-2) hoặc \"Xoá luôn\".")
+    q_grid(
+        [
+            (GUIDE_IMAGES / "Buoc_1_Mo_Xoa_Toan_Bo.png", "Bước 1: Nhấn 'Xoá toàn bộ từ'"),
+            (GUIDE_IMAGES / "Buoc_2_Nhac_Nho_1.png", "Bước 2: Nhắc nhở 1/2"),
+            (GUIDE_IMAGES / "Buoc_3_Nhac_Nho_2.png", "Bước 3: Giữ lại hoặc Xoá luôn"),
+        ],
+        img_width_cm=3.9,
+    )
+
+    q_h1("6. Nhập hàng loạt từ mới từ ảnh / tài liệu bằng AI (Bước 4 – 6)")
+    q_bullet("Thao tác: ", "Mở \"+ Nhập nhanh\" → bấm \"Chép prompt AI\" → sang Gemini/ChatGPT bấm dấu '+' chọn ảnh sách/vở/đề thi, dán Prompt rồi bấm Gửi.")
+    q_grid(
+        [
+            (GUIDE_IMAGES / "Buoc_4_Mo_Nhap_Nhanh.png", "Bước 4: Mở '+ Nhập nhanh'"),
+            (GUIDE_IMAGES / "Buoc_5_Chep_Prompt_AI.png", "Bước 5: Bấm 'Chép prompt AI'"),
+            (GUIDE_IMAGES / "Buoc_6_Gui_Anh_Va_Prompt_Cho_AI.png", "Bước 6: Gửi ảnh + Prompt cho AI"),
+        ],
+        img_width_cm=3.9,
+    )
+
+    # ===== TRANG 3: DÁN KẾT QUẢ AI & HỎI NHANH ĐÁP GỌN =====
+    doc.add_page_break()
+    q_h1("6. (Tiếp) Sao chép kết quả AI → Dán vào UnlockVocab (Bước 7 – 9)")
+    q_bullet("Thao tác: ", "Bấm biểu tượng Sao chép bên dưới câu trả lời AI → quay lại hộp thoại Nhập nhanh bấm \"Dán từ bộ nhớ\" → bấm \"Nhập danh sách\".")
+    q_grid(
+        [
+            (GUIDE_IMAGES / "Buoc_7_Sao_Chep_Ket_Qua_AI.png", "Bước 7: Sao chép kết quả 6 cột"),
+            (GUIDE_IMAGES / "Buoc_8_Dan_Va_Nhap_Danh_Sach.png", "Bước 8: Dán từ bộ nhớ → Nhập"),
+            (GUIDE_IMAGES / "Buoc_9_Ket_Qua_Kho_Tu.png", "Bước 9: Đủ IPA, CEFR, Ví dụ & Nghe"),
+        ],
+        img_width_cm=4.5,
+    )
+
+    q_h1("7. Hỏi nhanh – Đáp gọn")
+    q_bullet("Mở khóa không thấy thẻ? ", "Kiểm tra Trang chủ xem có đang \"Đang tạm nghỉ\" (bấm \"Bật lại ngay\"), có bật \"Giờ im lặng\", hoặc đã bật AutoStart & Khóa Đa nhiệm trên Xiaomi chưa.")
+    q_bullet("Bấm nút Nghe không có tiếng? ", "Tăng âm lượng Media (nhạc) của máy lên; toàn bộ phát âm chạy offline bằng giọng đọc có sẵn trên Android.")
+    q_bullet("Xoá từ cũ rồi mở lại app có tự thêm lại không? ", "Không. App ghi nhớ thao tác xoá và luôn giữ nguyên 100% từ Tự thêm.")
+    q_bullet("App có cần mạng hay tốn pin không? ", "Chạy offline 100% không cần Internet (chỉ khi nhờ Gemini/ChatGPT trích xuất ảnh ngoài mới cần mạng). Mức pin nền rất thấp.")
+
+    out_path = ROOT / "Huong_Dan_Nhanh_UnlockVocab.docx"
+    doc.save(out_path)
+    return out_path
+
+
 def main() -> None:
     intro = build_intro_docx()
     guide = build_guide_docx()
+    quick = build_quick_guide_docx()
     print(f"Created: {intro} ({intro.stat().st_size / 1024:.1f} KB)")
     print(f"Created: {guide} ({guide.stat().st_size / 1024:.1f} KB)")
+    print(f"Created: {quick} ({quick.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
