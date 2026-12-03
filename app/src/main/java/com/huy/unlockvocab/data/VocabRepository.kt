@@ -3,8 +3,11 @@ package com.huy.unlockvocab.data
 import android.content.Context
 import android.util.Log
 import com.huy.unlockvocab.data.db.AppDatabase
+import com.huy.unlockvocab.data.db.BulkWordInput
+import com.huy.unlockvocab.data.db.CefrLevel
 import com.huy.unlockvocab.data.db.DictionaryEntry
 import com.huy.unlockvocab.data.db.KhktTestRecord
+import com.huy.unlockvocab.data.db.QuickDeleteCounts
 import com.huy.unlockvocab.data.db.QuizOption
 import com.huy.unlockvocab.data.db.QuizQuestion
 import com.huy.unlockvocab.data.db.QuizQuestionStyle
@@ -252,29 +255,68 @@ class VocabRepository private constructor(private val appContext: Context) {
         return db.removeWordsByLevels(levels, posFilter, limit)
     }
 
+    fun getQuickDeleteCounts(): QuickDeleteCounts {
+        ensureSeeded()
+        return db.getQuickDeleteCounts()
+    }
+
+    fun deleteAllExceptCustomAndCorrect(): Int {
+        ensureSeeded()
+        return db.deleteAllExceptCustomAndCorrect()
+    }
+
+    fun deleteCorrectDefaultWords(): Int {
+        ensureSeeded()
+        return db.deleteCorrectDefaultWords()
+    }
+
     fun getTotalDictEntryCount(): Int {
         ensureSeeded()
         return db.getDictEntryCount()
     }
 
     /**
-     * Parses lines of format: `word, pos, primaryMeaning; extraMeaning1; extraMeaning2`
-     * (supporting either `,` or `|` as column separator).
+     * Parses lines in either:
+     * - 6-column AI prompt format: `word | pos | primaryMeaning; extra | /ipa/ | CEFR | example`
+     * - 3-column legacy format: `word, pos, primaryMeaning; extra` (supporting `,` or `|`).
      */
     fun importBulkCsvLines(rawText: String): Int {
         ensureSeeded()
-        val parsed = mutableListOf<Triple<String, String, List<String>>>()
+        val parsed = mutableListOf<BulkWordInput>()
+        val bulletPrefixRegex = Regex("""^(?:[-*•]\s+|\d+[.)]\s+)""")
+        val headerWords = setOf("word", "từ", "tu", "từ_tiếng_anh", "vocabulary")
+
         for (rawLine in rawText.lines()) {
-            val line = rawLine.trim()
-            if (line.isEmpty() || line.startsWith("#")) continue
-            val parts = if ('|' in line) line.split('|', limit = 3) else line.split(',', limit = 3)
+            var line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("```") || line.startsWith("---")) continue
+            line = line.replace(bulletPrefixRegex, "").trim()
+            if (line.isEmpty()) continue
+
+            val parts = if ('|' in line) {
+                line.split('|', limit = 6)
+            } else {
+                line.split(',', limit = 3)
+            }
             if (parts.size < 3) continue
             val w = parts[0].trim()
+            if (w.lowercase() in headerWords) continue
             val pos = parts[1].trim()
             val meanings = parts[2].split(';').map { it.trim() }.filter { it.isNotEmpty() }
-            if (w.isNotEmpty() && meanings.isNotEmpty()) {
-                parsed.add(Triple(w, pos, meanings))
-            }
+            if (w.isEmpty() || meanings.isEmpty()) continue
+
+            val ipa = parts.getOrNull(3)?.trim().orEmpty()
+            val cefr = parts.getOrNull(4)?.trim()?.uppercase()?.takeIf { it in CefrLevel.codes }.orEmpty()
+            val example = parts.getOrNull(5)?.trim().orEmpty()
+            parsed.add(
+                BulkWordInput(
+                    word = w,
+                    pos = pos,
+                    meanings = meanings,
+                    ipa = ipa,
+                    cefr = cefr,
+                    example = example
+                )
+            )
         }
         if (parsed.isEmpty()) return 0
         return db.importBulkCustomWords(parsed)
@@ -420,6 +462,27 @@ class VocabRepository private constructor(private val appContext: Context) {
     companion object {
         private const val TAG = "UnlockVocab"
         private val seedLock = Any()
+
+        const val AI_BULK_IMPORT_PROMPT = """Hãy trích xuất toàn bộ từ vựng / cụm từ tiếng Anh quan trọng từ dữ liệu tôi gửi kèm (có thể là ảnh chụp sách/vở/đề thi, đoạn văn, tài liệu, ghi chú hoặc danh sách bất kỳ) để tôi nhập vào ứng dụng UnlockVocab.
+
+Yêu cầu BẮT BUỘC về định dạng đầu ra:
+- CHỈ xuất danh sách dạng văn bản thuần (plain text), KHÔNG giải thích, KHÔNG tiêu đề, KHÔNG đánh số thứ tự, KHÔNG thêm ký hiệu Markdown.
+- Mỗi dòng đúng 1 từ/cụm từ theo mẫu 6 cột ngăn cách bằng dấu gạch đứng "|":
+từ_tiếng_anh | từ_loại | nghĩa_chính; nghĩa_phụ | /phiên_âm_IPA/ | cấp_độ_CEFR | câu_ví_dụ_tiếng_Anh — dịch_tiếng_Việt
+
+Quy tắc từng cột:
+1. từ_tiếng_anh: dạng nguyên mẫu chữ thường (có thể là cụm từ như "look after").
+2. từ_loại: CHỈ dùng 1 trong 7 mã sau: noun, verb, adj, adv, prep, phrase, other.
+3. nghĩa_chính; nghĩa_phụ: tiếng Việt ngắn gọn, nghĩa chính để trước, các nghĩa phụ cách nhau bằng dấu "; " (không dùng dấu "|").
+4. /phiên_âm_IPA/: phiên âm Mỹ chuẩn đặt trong dấu /.../.
+5. cấp_độ_CEFR: chọn 1 mã A1, A2, B1, B2, C1 hoặc C2 (ước lượng chính xác nhất).
+6. câu_ví_dụ: 1 câu tiếng Anh ngắn chứa đúng từ đó, theo sau là " — " và bản dịch tiếng Việt.
+
+Ví dụ đầu ra chuẩn:
+algorithm | noun | thuật toán; giải thuật | /ˈælɡərɪðəm/ | B2 | This algorithm solves the problem fast — Thuật toán này giải quyết vấn đề rất nhanh
+look after | phrase | chăm sóc; trông nom | /lʊk ˈæftər/ | A2 | Please look after my cat — Làm ơn chăm sóc con mèo của tôi
+
+Dữ liệu của tôi ở bên dưới / đính kèm:"""
 
         @Volatile
         private var instance: VocabRepository? = null

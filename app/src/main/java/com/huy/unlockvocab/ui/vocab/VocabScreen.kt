@@ -1,5 +1,9 @@
 package com.huy.unlockvocab.ui.vocab
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,12 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.huy.unlockvocab.data.VocabRepository
 import com.huy.unlockvocab.data.db.CefrLevel
 import com.huy.unlockvocab.data.db.DictionaryEntry
 import com.huy.unlockvocab.data.db.PosTag
+import com.huy.unlockvocab.data.db.QuickDeleteCounts
 import com.huy.unlockvocab.data.db.WordEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,6 +66,7 @@ fun VocabScreen(
     onSpeakWord: (String) -> Unit,
     onWordListChanged: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
     var posFilter by remember { mutableStateOf("ALL") }
@@ -72,6 +79,9 @@ fun VocabScreen(
     var showLevelImportDialog by remember { mutableStateOf(false) }
     var levelDialogRemoveMode by remember { mutableStateOf(false) }
     var showBulkDialog by remember { mutableStateOf(false) }
+    var quickDeleteStep by remember { mutableIntStateOf(0) }
+    var quickDeleteCounts by remember { mutableStateOf(QuickDeleteCounts()) }
+    var firstStepRemovedCount by remember { mutableIntStateOf(0) }
     var actionNotice by remember { mutableStateOf<String?>(null) }
 
     fun refreshWords() {
@@ -152,6 +162,62 @@ fun VocabScreen(
                 modifier = Modifier.weight(0.95f)
             ) {
                 Text("+ Nhập nhanh", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val counts = withContext(Dispatchers.IO) {
+                            repository.getQuickDeleteCounts()
+                        }
+                        quickDeleteCounts = counts
+                        firstStepRemovedCount = 0
+                        when {
+                            counts.unansweredDefaultCount == 0 && counts.answeredCorrectDefaultCount == 0 -> {
+                                actionNotice = "Không có từ mặc định nào để xoá (đang giữ nguyên ${counts.customCount} từ tự thêm)."
+                            }
+                            counts.unansweredDefaultCount > 0 -> {
+                                quickDeleteStep = 1
+                            }
+                            else -> {
+                                quickDeleteStep = 2
+                            }
+                        }
+                    }
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Xoá toàn bộ từ",
+                    color = Color(0xFFB91C1C),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    copyAiPromptToClipboard(context)
+                    actionNotice = "Đã chép prompt AI! Gửi kèm ảnh hoặc tài liệu cho AI rồi dán kết quả vào '+ Nhập nhanh'."
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Chép prompt AI",
+                    color = Color(0xFF1D4ED8),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
 
@@ -297,6 +363,110 @@ fun VocabScreen(
                     actionNotice = "Đã nhập thêm $count từ mới từ danh sách nhanh."
                     refreshWords()
                     onWordListChanged()
+                }
+            }
+        )
+    }
+
+    if (quickDeleteStep == 1) {
+        val c = quickDeleteCounts
+        AlertDialog(
+            onDismissRequest = { quickDeleteStep = 0 },
+            title = { Text("Nhắc nhở 1/2: Xoá toàn bộ từ?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Bạn có chắc chắn muốn xoá toàn bộ ${c.unansweredDefaultCount} từ " +
+                        "(ngoại trừ ${c.customCount} từ tự thêm và ${c.answeredCorrectDefaultCount} từ đã từng chọn trắc nghiệm đúng) không?\n\n" +
+                        "Thao tác này không thể hoàn tác. Bạn có thể nạp lại từ theo cấp độ bất cứ lúc nào."
+                )
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                    onClick = {
+                        scope.launch {
+                            val removed1 = withContext(Dispatchers.IO) {
+                                repository.deleteAllExceptCustomAndCorrect()
+                            }
+                            val nextCounts = withContext(Dispatchers.IO) {
+                                repository.getQuickDeleteCounts()
+                            }
+                            firstStepRemovedCount = removed1
+                            quickDeleteCounts = nextCounts
+                            refreshWords()
+                            onWordListChanged()
+                            if (nextCounts.answeredCorrectDefaultCount > 0) {
+                                quickDeleteStep = 2
+                            } else {
+                                quickDeleteStep = 0
+                                actionNotice = "Đã xoá $removed1 từ (giữ nguyên ${nextCounts.customCount} từ tự thêm)."
+                            }
+                        }
+                    }
+                ) {
+                    Text("Xoá (${c.unansweredDefaultCount} từ)", maxLines = 1, softWrap = false)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { quickDeleteStep = 0 }) {
+                    Text("Hủy")
+                }
+            }
+        )
+    }
+
+    if (quickDeleteStep == 2) {
+        val c = quickDeleteCounts
+        val intro = if (firstStepRemovedCount > 0) {
+            "Đã xoá $firstStepRemovedCount từ chưa chọn đúng.\n\n"
+        } else {
+            "Không còn từ chưa chọn đúng (0 từ).\n\n"
+        }
+        AlertDialog(
+            onDismissRequest = {
+                if (firstStepRemovedCount > 0) {
+                    actionNotice = "Đã xoá $firstStepRemovedCount từ chưa chọn đúng (giữ lại ${c.answeredCorrectDefaultCount} từ từng chọn đúng và ${c.customCount} từ tự thêm)."
+                }
+                quickDeleteStep = 0
+            },
+            title = { Text("Nhắc nhở 2/2: Xoá từ đã chọn đúng?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    intro +
+                        "Bạn có chắc chắn muốn xoá toàn bộ ${c.answeredCorrectDefaultCount} từ đã từng chọn trắc nghiệm đúng " +
+                        "(ngoại trừ ${c.customCount} từ tự thêm) không?\n\n" +
+                        "Lịch ôn SM-2 của các từ này sẽ bị xoá, toàn bộ từ Tự thêm vẫn được giữ nguyên 100%."
+                )
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C)),
+                    onClick = {
+                        scope.launch {
+                            val removed2 = withContext(Dispatchers.IO) {
+                                repository.deleteCorrectDefaultWords()
+                            }
+                            val totalRemoved = firstStepRemovedCount + removed2
+                            quickDeleteStep = 0
+                            refreshWords()
+                            onWordListChanged()
+                            actionNotice = "Đã xoá tổng cộng $totalRemoved từ (giữ nguyên ${c.customCount} từ tự thêm)."
+                        }
+                    }
+                ) {
+                    Text("Xoá luôn (${c.answeredCorrectDefaultCount} từ)", maxLines = 1, softWrap = false)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        if (firstStepRemovedCount > 0) {
+                            actionNotice = "Đã xoá $firstStepRemovedCount từ chưa chọn đúng (giữ lại ${c.answeredCorrectDefaultCount} từ từng chọn đúng và ${c.customCount} từ tự thêm)."
+                        }
+                        quickDeleteStep = 0
+                    }
+                ) {
+                    Text("Giữ lại")
                 }
             }
         )
@@ -937,28 +1107,89 @@ private fun CompactTextAction(
     }
 }
 
+private fun copyAiPromptToClipboard(context: Context) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText("UnlockVocab AI Prompt", VocabRepository.AI_BULK_IMPORT_PROMPT)
+    clipboard.setPrimaryClip(clip)
+    Toast.makeText(context, "Đã chép prompt AI vào bộ nhớ tạm", Toast.LENGTH_SHORT).show()
+}
+
 @Composable
 private fun BulkImportDialog(
     onDismiss: () -> Unit,
     onImport: (String) -> Unit
 ) {
-    var bulkText by remember {
-        mutableStateOf("algorithm, noun, thuật toán; giải thuật\npersevere, verb, kiên trì; bền bỉ")
-    }
+    val context = LocalContext.current
+    var bulkText by remember { mutableStateOf("") }
+    var dialogNotice by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nhập nhanh nhiều từ", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            copyAiPromptToClipboard(context)
+                            dialogNotice = "✓ Đã chép prompt — gửi kèm ảnh/tài liệu cho ChatGPT/Gemini rồi dán kết quả vào đây."
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Chép prompt AI", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clipText = clipboard.primaryClip
+                                ?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)
+                                ?.coerceToText(context)
+                                ?.toString()
+                                .orEmpty()
+                            if (clipText.isBlank()) {
+                                dialogNotice = "Bộ nhớ tạm đang trống."
+                            } else {
+                                bulkText = clipText
+                                dialogNotice = null
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Dán từ bộ nhớ", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                if (dialogNotice != null) {
+                    Text(
+                        text = dialogNotice!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (dialogNotice!!.startsWith("✓")) Color(0xFF15803D) else Color(0xFFB45309)
+                    )
+                }
+
                 Text(
-                    text = "Mỗi dòng 1 từ theo mẫu:\ntừ, từ_loại (noun/verb/adj/adv), nghĩa_chính; nghĩa_phụ",
+                    text = "Dán văn bản từ AI hoặc tự nhập (mỗi dòng 1 từ, ngăn bằng '|' hoặc ','). Từ nhập sẽ tự gắn nhãn Tự thêm.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = bulkText,
-                    onValueChange = { bulkText = it },
+                    onValueChange = {
+                        bulkText = it
+                        dialogNotice = null
+                    },
+                    placeholder = {
+                        Text(
+                            "algorithm | noun | thuật toán; giải thuật | /ˈælɡərɪðəm/ | B2 | This algorithm solves it — Thuật toán giải quyết việc này\nlook after | phrase | chăm sóc",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    },
                     minLines = 5,
                     maxLines = 9,
                     modifier = Modifier.fillMaxWidth()
@@ -966,7 +1197,15 @@ private fun BulkImportDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onImport(bulkText) }) {
+            Button(
+                onClick = {
+                    if (bulkText.isBlank()) {
+                        dialogNotice = "Vui lòng dán hoặc nhập ít nhất 1 dòng từ vựng."
+                    } else {
+                        onImport(bulkText)
+                    }
+                }
+            ) {
                 Text("Nhập danh sách")
             }
         },
