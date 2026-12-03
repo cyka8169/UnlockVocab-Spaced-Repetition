@@ -10,8 +10,19 @@ enum class PosTag(val code: String, val viLabel: String) {
     OTHER("other", "Khác");
 
     companion object {
-        fun fromCode(code: String): PosTag =
-            entries.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) } ?: OTHER
+        fun fromCode(code: String): PosTag {
+            val normalized = code.trim().lowercase().trimEnd('.')
+            entries.firstOrNull { it.code == normalized }?.let { return it }
+            return when (normalized) {
+                "n", "danh từ", "danh tu" -> NOUN
+                "v", "vt", "vi", "động từ", "dong tu" -> VERB
+                "a", "adjective", "tính từ", "tinh tu" -> ADJ
+                "adverb", "trạng từ", "trang tu" -> ADV
+                "preposition", "giới từ", "gioi tu" -> PREP
+                "phr", "phrasal verb", "phrasal_verb", "idiom", "collocation", "expression", "cụm từ", "cum tu" -> PHRASE
+                else -> OTHER
+            }
+        }
     }
 }
 
@@ -186,4 +197,19 @@ data class AppSettings(
     val quietStartHour: Int = 23,
     val quietEndHour: Int = 6,
     val dailyLimit: Int = 0
+)
+
+data class QuickDeleteCounts(
+    val unansweredDefaultCount: Int = 0,
+    val answeredCorrectDefaultCount: Int = 0,
+    val customCount: Int = 0
+)
+
+data class BulkWordInput(
+    val word: String,
+    val pos: String,
+    val meanings: List<String>,
+    val ipa: String = "",
+    val cefr: String = "",
+    val example: String = ""
 )

@@ -6,9 +6,9 @@
 
 ## 1. Trạng thái tổng quan hiện tại
 
-- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.5-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
+- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.6-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
 - **Nhánh Git chính:** `main` (đồng bộ remote `https://github.com/cyka8169/UnlockVocab-Spaced-Repetition.git` — Private)
-- **Mốc Git hiện tại:** `v1.5.5-khkt`
+- **Mốc Git hiện tại:** `v1.5.6-khkt`
 - **Thiết bị thật kiểm thử:** Samsung Galaxy A04s (`SM_A047F`, Android 14 / API 34, ADB serial `R58TA1ESSZN`) & Xiaomi Redmi Note 14 5G (`24094RAD4G`, Android 15 / API 35, HyperOS 2.0 `OS2.0`, ADB serial `4DLZFIYXFMWGU44T`).
 - **Công cụ trên máy:** JDK 17 (`17.0.21.0.2+1-LTS`), Android SDK (`android-34` đến `android-37.0`), Gradle Wrapper `9.1.0` (AGP `9.0.1`, Compose BOM `2026.03.01`), Git `2.56.0`, `scrcpy 5.0.1`, Python `3.12.10`.
 
@@ -246,6 +246,25 @@
     4. *Thói quen tắt chuông (`VIBRATE`), mở khóa bằng PIN `15963` & thoát nhanh:* Chế độ `Luyện nghe → Việt` khi `VIBRATE` hiện đúng nhắc `"Máy đang Im lặng/Rung — bấm 'Nghe' khi sẵn sàng:"` và bấm `Nghe` hoạt động tốt; khóa & mở khóa bằng PIN ở `NORMAL` tự bật thẻ Overlay (`Unlock event [KEYGUARD_UNLOCKED] -> shouldShow=true`) và chạm ngoài đóng ngay.
     5. *Tab `Từ vựng` & `Từ điển`:* Bấm nút `Nghe` trên cả 2 tab qua `TtsSpeaker` dùng chung hoạt động bình thường, `0` lỗi `AndroidRuntime:E`.
   - Đồng bộ tài liệu và xuất lại bộ 3 tệp bàn giao ở thư mục gốc (`Gioi_Thieu_San_Pham_UnlockVocab.docx`, `Huong_Dan_Su_Dung_UnlockVocab.docx`, `UnlockVocab.apk` `4,236,453 bytes`).
+
+### Mốc `v1.5.6-khkt` (Thêm nút Xoá toàn bộ từ với 2 bước nhắc nhở & nút Chép prompt AI cho Nhập nhanh)
+- [x] **Logic xoá 2 bước an toàn & nâng cấp nhập nhanh 6 cột AI (`Models.kt`, `AppDatabase.kt`, `VocabRepository.kt`):**
+  - Mở rộng `PosTag.fromCode()` chuẩn hóa các biến thể từ loại AI thường trả (`n`/`danh từ`, `v`/`vt`/`vi`, `adjective`, `adverb`, `preposition`, `phr`/`phrasal verb`/`idiom`/`collocation` → `phrase`).
+  - Thêm `QuickDeleteCounts`, `BulkWordInput`, `getQuickDeleteCounts()`, `deleteAllExceptCustomAndCorrect()` (`is_custom = 0 AND total_correct = 0`) và `deleteCorrectDefaultWords()` (`is_custom = 0 AND total_correct > 0`).
+  - Thêm `VocabRepository.AI_BULK_IMPORT_PROMPT` hướng dẫn AI bất kỳ trích xuất từ ảnh chụp, đề thi hoặc văn bản ra đúng định dạng 6 cột `word | pos | primary; extra | /ipa/ | CEFR | example`; nâng cấp `importBulkCsvLines()` tự lọc header/Markdown/bullet, hỗ trợ cả 3 cột cũ lẫn 6 cột mới và tự điền bù IPA/CEFR/ví dụ từ `offline_dict.db` nếu còn trống.
+- [x] **Giao diện tab `Từ vựng` & hộp thoại `+ Nhập nhanh` (`VocabScreen.kt`, `app/build.gradle.kts`):**
+  - Thêm hàng nút thứ 2 gọn trên 1 dòng gồm **`Xoá toàn bộ từ`** và **`Chép prompt AI`**.
+  - Triển khai đủ **2 hộp thoại nhắc nhở** tuần tự: Nhắc nhở 1/2 hỏi chắc chắn xoá toàn bộ từ chưa chọn đúng (ngoại trừ từ tự thêm và từ từng chọn trắc nghiệm đúng); nếu bấm xác nhận sẽ tự động chuyển sang Nhắc nhở 2/2 hỏi chắc chắn xoá toàn bộ từ từng chọn trắc nghiệm đúng (ngoại trừ từ tự thêm).
+  - Nâng cấp `BulkImportDialog`: thêm nút **`Chép prompt AI`**, nút **`Dán từ bộ nhớ`**, chuyển mẫu ví dụ sang `placeholder` để người dùng dán trực tiếp không cần xoá mẫu.
+  - Nâng `versionCode = 11`, `versionName = "1.5.6-khkt"`.
+- [x] **Build Release R8 & Kiểm thử an toàn trên Redmi Note 14 5G (`4DLZFIYXFMWGU44T`):**
+  - `.\gradlew.bat assembleDebug assembleRelease --console=plain` thành công (`BUILD SUCCESSFUL in 8m 30s`), xuất `app-release.apk` (`4,236,457 bytes`, SHA-256 `CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB`); 9/9 chuỗi bảo vệ đều ẩn khỏi `classes.dex`.
+  - Cài đè tại chỗ (`adb install -r`) giữ nguyên 50 từ học của Huy:
+    - Thẻ Bản quyền hiển thị `v1.5.6-khkt (Release R8)` & `325F191DA7D70180`; `CoreSelfTester` đạt `[SELF_TEST_PASS] Passed 11/11 checks`, `0` lỗi `AndroidRuntime:E`.
+    - Kiểm tra bounds UI: 2 nút **`Xoá toàn bộ từ`** và **`Chép prompt AI`** nằm gọn trên 1 dòng không xuống dòng.
+    - Bấm `Xoá toàn bộ từ` hiển thị chính xác `Nhắc nhở 1/2: Xoá toàn bộ từ?` (`11` từ chưa chọn đúng, ngoại trừ `0` từ tự thêm và `39` từ từng chọn đúng), bấm `Hủy` bảo toàn nguyên vẹn `50 từ`.
+    - Bấm `Chép prompt AI` → mở `+ Nhập nhanh` → bấm `Dán từ bộ nhớ` xác nhận clipboard chứa nguyên văn `AI_BULK_IMPORT_PROMPT`; nhập thử dòng 6 cột có gạch đầu dòng `- unlockaitest | ...` và dòng `unlockphrase | idiom | ...` (`idiom` → `phrase`, đủ IPA/CEFR/nghĩa phụ/ví dụ/Tự thêm), sau đó xoá từ test trả kho về sạch `50 từ`.
+  - Xuất lại bộ 3 tệp bàn giao đồng bộ tại thư mục gốc (`Gioi_Thieu_San_Pham_UnlockVocab.docx`, `Huong_Dan_Su_Dung_UnlockVocab.docx`, `UnlockVocab.apk` `4,236,457 bytes`).
 
 ---
 

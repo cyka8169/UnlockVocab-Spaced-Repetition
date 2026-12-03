@@ -216,8 +216,8 @@ def build_intro_docx() -> Path:
             "Lĩnh vực: Sáng tạo Khoa học Kỹ thuật (KHKT) & Hội thi Tin học trẻ bảng D",
             "Nhóm tác giả: Trần Tiến Huy (huyerror666@gmail.com) & Nguyễn Minh Thư (nguyenminhthu20071982@gmail.com)",
             "Nền tảng: Android Native (Kotlin, Jetpack Compose, SQLite 2 lớp) • Hoạt động Offline 100%",
-            "Phiên bản phát hành: v1.5.5-khkt (Release R8, 4,04 MiB / 4.236.453 bytes • SHA-256 chứng thư ký: 325F191DA7D70180)",
-            "SHA-256 tệp APK: 2F3FC0165854BB7CFE6BCFDAB4F3EC7A9D58EFC75E1D75213255D69448827715",
+            "Phiên bản phát hành: v1.5.6-khkt (Release R8, 4,04 MiB / 4.236.457 bytes • SHA-256 chứng thư ký: 325F191DA7D70180)",
+            "SHA-256 tệp APK: CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB",
         ],
     )
     add_callout(
@@ -327,9 +327,9 @@ def build_intro_docx() -> Path:
     add_bullet(doc, "Trải nghiệm không gây phiền & Tự phục hồi phát âm TTS: ", "Hỗ trợ Thoát nhanh 1 chạm ngoài 4 ô đáp án; Tự động tạm nghỉ 15 phút (Adaptive Snooze) nếu người dùng thoát nhanh >= 2 lần liên tiếp trong 10 phút; Nút Tạm nghỉ 30 phút / Bật lại ngay trên Trang chủ và thông báo dịch vụ nền; Nhận diện Im lặng / Rung / Tắt tiếng Media để không tự phát âm thanh bất ngờ khi không đeo tai nghe; tích hợp lớp TtsSpeaker tự phát hiện và kết nối lại binder TextToSpeech khi engine hệ thống bị khởi động lại sau nhiều ngày chạy nền.")
     add_bullet(doc, "Đáp án nhiễu thông minh & Câu hỏi Ngữ cảnh 1 dòng (Cloze): ", "3 đáp án nhiễu ưu tiên cùng từ loại + cùng cấp độ CEFR và loại trừ nghĩa trùng từ khóa; chế độ Tự động theo SM-2 tự nâng cấp từ Anh→Việt sang Việt→Anh / Nghe→Việt (lặp >= 2) và Điền từ ngữ cảnh 1 dòng Cloze ____ (lặp >= 3).")
     add_bullet(doc, "Tùy biến tần suất & tiêu chí chọn từ: ", "Hỗ trợ hiện mỗi lần mở khóa, sau mỗi N lần mở khóa, hoặc cách tối thiểu X phút, kèm Giới hạn câu/ngày, Giờ im lặng ban đêm (23h–6h) và tự tránh khi đang có cuộc gọi. Hỗ trợ 5 tiêu chí chọn từ (Đến hạn SM-2, Từ mới, Từ hay sai, Lọc từ loại/CEFR A1–C2 có cảnh báo bộ lọc rỗng, Ngẫu nhiên).")
-    add_bullet(doc, "Thêm từ có gợi ý & Sửa/Nhập hàng loạt: ", "Gõ từ (kể cả từ ghép nhiều chữ) có gợi ý offline từ 50.000 mục; nếu chưa có sẵn, form tự thêm kiểm tra bắt buộc đủ Từ vựng + Từ loại + Nghĩa chính + nhiều Nghĩa phụ. Hỗ trợ nạp từ tự chọn theo cấp độ A1–C2 và nhập nhiều dòng một lúc.")
+    add_bullet(doc, "Thêm từ có gợi ý, Chép prompt AI & Xoá nhanh 2 bước: ", "Gõ từ (kể cả từ ghép nhiều chữ) có gợi ý offline từ 50.000 mục; nút Chép prompt AI (kèm Dán từ bộ nhớ trong + Nhập nhanh) giúp gửi ảnh chụp/tài liệu bất kỳ cho AI trích xuất chuẩn 6 cột (từ | từ_loại | nghĩa | IPA | CEFR | ví dụ) để dán vào học ngay. Nút Xoá toàn bộ từ hỗ trợ 2 bước nhắc nhở tách biệt (bước 1 giữ từ tự thêm & từ từng chọn trắc nghiệm đúng; bước 2 hỏi riêng việc xoá từ từng chọn đúng, luôn bảo vệ 100% từ tự thêm).")
     add_bullet(doc, "Thống kê, Đối chiếu Ebbinghaus & Pre/Post-test KHKT: ", "Thanh phân bố 4 mức SM-2 (Thuộc sâu >= 21 ngày / Mới nhớ 6–20 ngày / Đang học / Chưa học), bảng đối chiếu đường cong quên Ebbinghaus theo các mốc tham chiếu nội suy gần đúng D1–D21 (33% → 25% → 23% → 21% từ dữ liệu savings gốc 1885: 33,7% sau 1 ngày, 27,8% sau 2 ngày, 25,4% sau 6 ngày, 21,1% sau 31 ngày), bài kiểm tra đối chứng Pre-test / Post-test 15 câu đo độ tăng trưởng, biểu đồ cột 7 ngày gần nhất, Top từ hay sai nhất, bộ Tự kiểm thử lõi 11 test và xuất 3 file CSV (review_logs, study_words, pre_post_tests).")
-    add_bullet(doc, "Chống đánh cắp & Xác thực bản quyền tác giả (5 lớp gia cố R8): ", "Bảo vệ sản phẩm bằng chữ ký số Release APK riêng kết hợp R8 làm rối toàn phần cả gói lõi (data/domain/security, app-release.apk / UnlockVocab.apk 4,04 MiB / 4.236.453 bytes), bảng thủy vân _author_meta trong SQLite offline_dict.db, lớp OwnershipGuard kiểm tra chéo tên gói + SHA-256 (chỉ nhận khóa Release trên bản phát hành, chặn cờ debuggable và chặn bật Overlay nếu bị đóng gói lại), thẻ Bản quyền & Xác thực tác giả trên Trang chủ và cột origin_watermark trong toàn bộ file CSV KHKT.")
+    add_bullet(doc, "Chống đánh cắp & Xác thực bản quyền tác giả (5 lớp gia cố R8): ", "Bảo vệ sản phẩm bằng chữ ký số Release APK riêng kết hợp R8 làm rối toàn phần cả gói lõi (data/domain/security, app-release.apk / UnlockVocab.apk 4,04 MiB / 4.236.457 bytes), bảng thủy vân _author_meta trong SQLite offline_dict.db, lớp OwnershipGuard kiểm tra chéo tên gói + SHA-256 (chỉ nhận khóa Release trên bản phát hành, chặn cờ debuggable và chặn bật Overlay nếu bị đóng gói lại), thẻ Bản quyền & Xác thực tác giả trên Trang chủ và cột origin_watermark trong toàn bộ file CSV KHKT.")
     add_bullet(doc, "Tương thích bền bỉ Android 14–15 (Samsung One UI & Xiaomi HyperOS): ", "Ngoài Foreground Service (specialUse) + BroadcastReceiver tương thích One UI, ứng dụng tích hợp lớp tự nhận diện Xiaomi/Redmi/POCO (HyperOS/MIUI) kiểm tra trạng thái Tự khởi chạy nền (AutoStart) và Khóa ứng dụng trong Đa nhiệm (tránh bị nút (X) OneKeyClean đóng nhầm dịch vụ nền), kết hợp Watchdog kép (JobScheduler 15 phút + AlarmManager onTaskRemoved/onDestroy) và thông báo khôi phục 1 chạm nếu hệ thống đóng nền.")
 
     add_h1(doc, "5. Nguồn dữ liệu mở hợp lệ bản quyền & Tài liệu tham khảo")
@@ -364,8 +364,8 @@ def build_guide_docx() -> Path:
         "Cẩm nang toàn diện cho người dùng (Offline 100% • Android 8.0 – Android 15)",
         [
             "Nhóm tác giả: Trần Tiến Huy (huyerror666@gmail.com) & Nguyễn Minh Thư (nguyenminhthu20071982@gmail.com)",
-            "Tệp bộ cài đi kèm: UnlockVocab.apk — v1.5.5-khkt (Release R8, 4.236.453 bytes • ID: com.huy.unlockvocab)",
-            "SHA-256 tệp APK: 2F3FC0165854BB7CFE6BCFDAB4F3EC7A9D58EFC75E1D75213255D69448827715",
+            "Tệp bộ cài đi kèm: UnlockVocab.apk — v1.5.6-khkt (Release R8, 4.236.457 bytes • ID: com.huy.unlockvocab)",
+            "SHA-256 tệp APK: CC64EC060E1FCB376E3AEC8BF0A732CF120615D898D758CC608B1A04528458FB",
             "SHA-256 chứng thư ký chính chủ: 325F191DA7D70180 • Đã kiểm thử thực tế trên Samsung Galaxy A04s (Android 14) & Xiaomi Redmi Note 14 5G (Android 15 / HyperOS 2.0)",
         ],
     )
@@ -618,7 +618,7 @@ def build_guide_docx() -> Path:
     add_bullet(doc, "Xuất 3 tệp dữ liệu CSV phục vụ báo cáo KHKT: ", "Bấm \"Xuất log CSV\" (unlockvocab_review_logs.csv), \"Xuất kho từ CSV\" (unlockvocab_study_words.csv) hoặc \"Xuất KHKT Test CSV\" (unlockvocab_pre_post_tests.csv) để lưu và chia sẻ số liệu (mỗi tệp đều gắn cột origin_watermark xác thực nguồn gốc).")
 
     add_h2(doc, "7.6. Thẻ Bản quyền & Xác thực tác giả (Cuối tab Trang chủ)")
-    add_bullet(doc, "Kiểm tra bản chính chủ: ", "Thẻ cuối Trang chủ hiển thị nhóm đồng tác giả (Trần Tiến Huy & Nguyễn Minh Thư), mã gói gốc com.huy.unlockvocab • v1.5.5-khkt (Release R8), chữ ký SHA-256: 325F191DA7D70180 (Chính chủ • Đã xác thực SQLite & APK) và dòng ghi công nguồn dữ liệu mở. Nếu tệp APK bị đóng gói lại trái phép, ứng dụng sẽ hiện cảnh báo đỏ và khóa bật thẻ Overlay.")
+    add_bullet(doc, "Kiểm tra bản chính chủ: ", "Thẻ cuối Trang chủ hiển thị nhóm đồng tác giả (Trần Tiến Huy & Nguyễn Minh Thư), mã gói gốc com.huy.unlockvocab • v1.5.6-khkt (Release R8), chữ ký SHA-256: 325F191DA7D70180 (Chính chủ • Đã xác thực SQLite & APK) và dòng ghi công nguồn dữ liệu mở. Nếu tệp APK bị đóng gói lại trái phép, ứng dụng sẽ hiện cảnh báo đỏ và khóa bật thẻ Overlay.")
 
     add_h1(doc, "8. Xử lý một số tình huống thường gặp (FAQ)")
     add_bullet(doc, "Làm sao đóng thẻ câu hỏi sau khi đã chọn đáp án và đọc xong giải thích? ", "Bạn chỉ cần chạm vào vùng nền tối bên ngoài khung thẻ trắng (phía trên, phía dưới hoặc hai bên lề màn hình) hoặc bấm nút Quay lại trên điện thoại. Chạm vào phần chữ hay hộp giải thích bên trong thẻ sẽ không làm thẻ đóng nhầm.")

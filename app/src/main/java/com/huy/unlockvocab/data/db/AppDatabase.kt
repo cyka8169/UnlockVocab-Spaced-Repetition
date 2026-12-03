@@ -594,32 +594,97 @@ class AppDatabase(context: Context) :
         return (beforeCount - getStudyWordCount()).coerceAtLeast(0)
     }
 
+    fun getQuickDeleteCounts(): QuickDeleteCounts {
+        val db = readableDatabase
+        fun queryCount(whereClause: String): Int =
+            db.rawQuery("SELECT COUNT(*) FROM $TABLE_STUDY_WORDS WHERE $whereClause", null).use { c ->
+                if (c.moveToFirst()) c.getInt(0) else 0
+            }
+        return QuickDeleteCounts(
+            unansweredDefaultCount = queryCount("is_custom = 0 AND total_correct = 0"),
+            answeredCorrectDefaultCount = queryCount("is_custom = 0 AND total_correct > 0"),
+            customCount = queryCount("is_custom = 1")
+        )
+    }
+
+    fun deleteAllExceptCustomAndCorrect(): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            val deleted = db.delete(TABLE_STUDY_WORDS, "is_custom = 0 AND total_correct = 0", null)
+            db.setTransactionSuccessful()
+            deleted
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun deleteCorrectDefaultWords(): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            val deleted = db.delete(TABLE_STUDY_WORDS, "is_custom = 0 AND total_correct > 0", null)
+            db.setTransactionSuccessful()
+            deleted
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun importTopicPackFromDict(packCode: String): Int = when (packCode) {
         "IELTS_B1_B2" -> importWordsByLevels(listOf("B1", "B2"), limit = 100)
         else -> importWordsByLevels(CefrLevel.codes, limit = 80)
     }
 
-    fun importBulkCustomWords(items: List<Triple<String, String, List<String>>>): Int {
+    fun importBulkCustomWords(items: List<BulkWordInput>): Int {
         val db = writableDatabase
+        val dictDb = ensurePrebuiltDictReady()
         val now = System.currentTimeMillis()
         var added = 0
         db.beginTransaction()
         try {
-            for ((rawWord, rawPos, meanings) in items) {
-                val cleanWord = rawWord.trim().lowercase()
-                val cleanPos = PosTag.fromCode(rawPos).code
-                val cleanPrimary = meanings.firstOrNull()?.trim().orEmpty()
+            for (item in items) {
+                val cleanWord = item.word.trim().lowercase()
+                val cleanPos = PosTag.fromCode(item.pos).code
+                val cleanPrimary = item.meanings.firstOrNull()?.trim().orEmpty()
                 if (cleanWord.isEmpty() || cleanPrimary.isEmpty()) continue
-                val cleanExtras = meanings.drop(1).map { it.trim() }.filter { it.isNotEmpty() && it != cleanPrimary }.distinct()
+                val cleanExtras = item.meanings.drop(1)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != cleanPrimary }
+                    .distinct()
+
+                var cleanIpa = item.ipa.trim()
+                var cleanCefr = item.cefr.trim().uppercase().takeIf { it in CefrLevel.codes }.orEmpty()
+                var cleanExample = item.example.trim()
+
+                if (cleanIpa.isEmpty() || cleanCefr.isEmpty() || cleanExample.isEmpty()) {
+                    val lookup = dictDb.rawQuery(
+                        "SELECT ipa, cefr, example FROM $TABLE_DICT_ENTRIES WHERE word = ? AND pos = ? LIMIT 1",
+                        arrayOf(cleanWord, cleanPos)
+                    ).use { c ->
+                        if (c.moveToFirst()) Triple(c.getString(0), c.getString(1), c.getString(2)) else null
+                    } ?: dictDb.rawQuery(
+                        "SELECT ipa, cefr, example FROM $TABLE_DICT_ENTRIES WHERE word = ? LIMIT 1",
+                        arrayOf(cleanWord)
+                    ).use { c ->
+                        if (c.moveToFirst()) Triple(c.getString(0), c.getString(1), c.getString(2)) else null
+                    }
+                    if (lookup != null) {
+                        if (cleanIpa.isEmpty()) cleanIpa = lookup.first.orEmpty()
+                        if (cleanCefr.isEmpty()) cleanCefr = lookup.second.orEmpty().uppercase().takeIf { it in CefrLevel.codes }.orEmpty()
+                        if (cleanExample.isEmpty()) cleanExample = lookup.third.orEmpty()
+                    }
+                }
+
                 val cv = ContentValues().apply {
                     put("word", cleanWord)
                     put("pos", cleanPos)
-                    put("ipa", "")
-                    put("cefr", "")
+                    put("ipa", cleanIpa)
+                    put("cefr", cleanCefr)
                     put("topic", "BulkImport")
                     put("primary_meaning", cleanPrimary)
                     put("extra_meanings", JSONArray(cleanExtras).toString())
-                    put("example", "")
+                    put("example", cleanExample)
                     put("is_custom", 1)
                     put("created_at", now)
                 }

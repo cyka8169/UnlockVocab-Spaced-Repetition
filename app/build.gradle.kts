@@ -20,8 +20,8 @@ android {
         applicationId = "com.huy.unlockvocab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.5-khkt"
+        versionCode = 11
+        versionName = "1.5.6-khkt"
     }
 
     signingConfigs {
