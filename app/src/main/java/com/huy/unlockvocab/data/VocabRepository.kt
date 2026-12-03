@@ -463,24 +463,32 @@ class VocabRepository private constructor(private val appContext: Context) {
         private const val TAG = "UnlockVocab"
         private val seedLock = Any()
 
-        const val AI_BULK_IMPORT_PROMPT = """Hãy trích xuất toàn bộ từ vựng / cụm từ tiếng Anh quan trọng từ dữ liệu tôi gửi kèm (có thể là ảnh chụp sách/vở/đề thi, đoạn văn, tài liệu, ghi chú hoặc danh sách bất kỳ) để tôi nhập vào ứng dụng UnlockVocab.
+        const val AI_BULK_IMPORT_PROMPT = """Hãy trích xuất từ vựng tiếng Anh từ dữ liệu tôi gửi kèm (có thể là 1 từ đơn, danh sách từ, ảnh chụp sách/vở/từ điển/đề thi, đoạn văn, tài liệu hoặc ghi chú) để tôi nhập vào ứng dụng UnlockVocab.
+
+Ràng buộc NỘI DUNG (BẮT BUỘC TUYỆT ĐỐI):
+- CHỈ trích xuất ĐÚNG các từ/cụm từ MỤC TIÊU (từ chính / tiêu đề mục từ / từ được liệt kê) có trong dữ liệu tôi cung cấp.
+- TUYỆT ĐỐI KHÔNG trích xuất từ hoặc cụm từ nằm bên trong câu mẫu, câu ví dụ minh họa, câu giải thích, phần dịch nghĩa hay mục "từ liên quan / đồng nghĩa / cụm từ mở rộng" đi kèm (ví dụ: ảnh chụp mục từ "weight" có câu mẫu chứa "weight gain" hay "weight problem" thì CHỈ lấy đúng 1 từ "weight", KHÔNG lấy "weight gain" hay "weight problem").
+- TUYỆT ĐỐI KHÔNG tự bịa, KHÔNG tự mở rộng, KHÔNG tự sinh thêm collocation, họ từ (word family) hay từ liên quan không phải mục từ chính.
+- Nếu dữ liệu là 1 mục từ đơn → CHỈ xuất ĐÚNG 1 dòng duy nhất cho mục từ đó.
+- Nếu dữ liệu là danh sách / bảng N mục từ → xuất ĐÚNG N dòng tương ứng với từng mục từ chính, KHÔNG thêm bớt.
+- Chỉ khi dữ liệu là đoạn văn / bài đọc thuần túy (không có danh sách mục từ riêng) mới trích các từ vựng quan trọng xuất hiện trực tiếp trong đoạn văn đó, không tự thêm từ ngoài bài.
+- Không lặp lại cùng một từ + từ loại.
 
 Yêu cầu BẮT BUỘC về định dạng đầu ra:
-- CHỈ xuất danh sách dạng văn bản thuần (plain text), KHÔNG giải thích, KHÔNG tiêu đề, KHÔNG đánh số thứ tự, KHÔNG thêm ký hiệu Markdown.
-- Mỗi dòng đúng 1 từ/cụm từ theo mẫu 6 cột ngăn cách bằng dấu gạch đứng "|":
+- CHỈ xuất văn bản thuần (plain text), KHÔNG giải thích, KHÔNG tiêu đề, KHÔNG đánh số thứ tự, KHÔNG dùng Markdown (không ``` / ** / -).
+- Mỗi dòng đúng 1 từ theo mẫu 6 cột ngăn cách bằng dấu gạch đứng "|":
 từ_tiếng_anh | từ_loại | nghĩa_chính; nghĩa_phụ | /phiên_âm_IPA/ | cấp_độ_CEFR | câu_ví_dụ_tiếng_Anh — dịch_tiếng_Việt
 
 Quy tắc từng cột:
-1. từ_tiếng_anh: dạng nguyên mẫu chữ thường (có thể là cụm từ như "look after").
-2. từ_loại: CHỈ dùng 1 trong 7 mã sau: noun, verb, adj, adv, prep, phrase, other.
-3. nghĩa_chính; nghĩa_phụ: tiếng Việt ngắn gọn, nghĩa chính để trước, các nghĩa phụ cách nhau bằng dấu "; " (không dùng dấu "|").
-4. /phiên_âm_IPA/: phiên âm Mỹ chuẩn đặt trong dấu /.../.
-5. cấp_độ_CEFR: chọn 1 mã A1, A2, B1, B2, C1 hoặc C2 (ước lượng chính xác nhất).
+1. từ_tiếng_anh: dạng nguyên mẫu chữ thường, đúng mục từ chính có trong dữ liệu.
+2. từ_loại: CHỈ dùng 1 trong 7 mã: noun, verb, adj, adv, prep, phrase, other.
+3. nghĩa_chính; nghĩa_phụ: tiếng Việt ngắn gọn, nghĩa chính trước, các nghĩa phụ ngăn bởi "; " (không dùng "|").
+4. /phiên_âm_IPA/: phiên âm Mỹ chuẩn trong dấu /.../.
+5. cấp_độ_CEFR: chọn 1 mã A1, A2, B1, B2, C1 hoặc C2.
 6. câu_ví_dụ: 1 câu tiếng Anh ngắn chứa đúng từ đó, theo sau là " — " và bản dịch tiếng Việt.
 
-Ví dụ đầu ra chuẩn:
+Ví dụ (khi dữ liệu chỉ có 1 từ "algorithm"):
 algorithm | noun | thuật toán; giải thuật | /ˈælɡərɪðəm/ | B2 | This algorithm solves the problem fast — Thuật toán này giải quyết vấn đề rất nhanh
-look after | phrase | chăm sóc; trông nom | /lʊk ˈæftər/ | A2 | Please look after my cat — Làm ơn chăm sóc con mèo của tôi
 
 Dữ liệu của tôi ở bên dưới / đính kèm:"""
 

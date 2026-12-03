@@ -6,9 +6,9 @@
 
 ## 1. Trạng thái tổng quan hiện tại
 
-- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.6-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
+- **Giai đoạn hiện tại:** Đã hoàn thành **100% Giai đoạn 0, 1, 2, 3** và **~98% Giai đoạn 4** (`v1.5.7-khkt`) — xem tổng quan tại [CURRENT_STAGE.md](../CURRENT_STAGE.md) và bảng giai đoạn tại [STAGES.md](STAGES.md).
 - **Nhánh Git chính:** `main` (đồng bộ remote `https://github.com/cyka8169/UnlockVocab-Spaced-Repetition.git` — Private)
-- **Mốc Git hiện tại:** `v1.5.6-khkt`
+- **Mốc Git hiện tại:** `v1.5.7-khkt`
 - **Thiết bị thật kiểm thử:** Samsung Galaxy A04s (`SM_A047F`, Android 14 / API 34, ADB serial `R58TA1ESSZN`) & Xiaomi Redmi Note 14 5G (`24094RAD4G`, Android 15 / API 35, HyperOS 2.0 `OS2.0`, ADB serial `4DLZFIYXFMWGU44T`).
 - **Công cụ trên máy:** JDK 17 (`17.0.21.0.2+1-LTS`), Android SDK (`android-34` đến `android-37.0`), Gradle Wrapper `9.1.0` (AGP `9.0.1`, Compose BOM `2026.03.01`), Git `2.56.0`, `scrcpy 5.0.1`, Python `3.12.10`.
 
@@ -264,6 +264,16 @@
     - Kiểm tra bounds UI: 2 nút **`Xoá toàn bộ từ`** và **`Chép prompt AI`** nằm gọn trên 1 dòng không xuống dòng.
     - Bấm `Xoá toàn bộ từ` hiển thị chính xác `Nhắc nhở 1/2: Xoá toàn bộ từ?` (`11` từ chưa chọn đúng, ngoại trừ `0` từ tự thêm và `39` từ từng chọn đúng), bấm `Hủy` bảo toàn nguyên vẹn `50 từ`.
     - Bấm `Chép prompt AI` → mở `+ Nhập nhanh` → bấm `Dán từ bộ nhớ` xác nhận clipboard chứa nguyên văn `AI_BULK_IMPORT_PROMPT`; nhập thử dòng 6 cột có gạch đầu dòng `- unlockaitest | ...` và dòng `unlockphrase | idiom | ...` (`idiom` → `phrase`, đủ IPA/CEFR/nghĩa phụ/ví dụ/Tự thêm), sau đó xoá từ test trả kho về sạch `50 từ`.
+  - Xuất lại bộ 3 tệp bàn giao đồng bộ tại thư mục gốc (`Gioi_Thieu_San_Pham_UnlockVocab.docx`, `Huong_Dan_Su_Dung_UnlockVocab.docx`, `UnlockVocab.apk` `4,236,457 bytes`).
+
+### Mốc `v1.5.7-khkt` (Siết chặt ràng buộc Prompt AI: cấm tự sinh collocation và cấm bốc từ từ câu mẫu / câu ví dụ minh họa)
+- [x] **Quan sát thực tế trên khung chat Gemini của Redmi Note 14 5G (`4DLZFIYXFMWGU44T`):** Khi chỉ đưa 1 từ `weight`, AI ngoài tự sinh thêm 2 dòng collocation (`weight gain`, `weight problem`) từ câu mẫu/ví dụ hoặc mở rộng liên quan.
+- [x] **Cập nhật `AI_BULK_IMPORT_PROMPT` (`VocabRepository.kt`, `app/build.gradle.kts`):**
+  - Thêm khối `Ràng buộc NỘI DUNG (BẮT BUỘC TUYỆT ĐỐI)`: chỉ trích xuất mục từ chính / mục từ được liệt kê; **TUYỆT ĐỐI KHÔNG** trích xuất từ/cụm từ nằm bên trong câu mẫu, câu ví dụ minh họa, câu giải thích, phần dịch nghĩa hay mục từ liên quan/đồng nghĩa đi kèm; không tự bịa/mở rộng collocation; nếu 1 mục từ đơn chỉ xuất đúng 1 dòng; chỉ dẫn ví dụ 1 dòng duy nhất (`algorithm`) để không gợi AI sinh nhiều dòng.
+  - Nâng `versionCode = 12`, `versionName = "1.5.7-khkt"`.
+- [x] **Build Release R8 & Kiểm thử trên Redmi Note 14 5G (`4DLZFIYXFMWGU44T`):**
+  - `.\gradlew.bat assembleDebug assembleRelease --console=plain` thành công (`BUILD SUCCESSFUL in 7m 33s`), `app-release.apk` (`4,236,457 bytes`, SHA-256 `EA0D4DFD984729230DB5DA57DB8C32449181FD280E096B8F216F4B26C4C48021`), 9/9 chuỗi bảo vệ ẩn khỏi `classes.dex`.
+  - Cài đè tại chỗ (`adb install -r`): thẻ Bản quyền hiển thị `v1.5.7-khkt (Release R8)`, `CoreSelfTester` đạt `[SELF_TEST_PASS] Passed 11/11 checks`, bấm `Chép prompt AI` → `Dán từ bộ nhớ` xác nhận prompt mới đầy đủ ràng buộc, `0` lỗi `AndroidRuntime:E`.
   - Xuất lại bộ 3 tệp bàn giao đồng bộ tại thư mục gốc (`Gioi_Thieu_San_Pham_UnlockVocab.docx`, `Huong_Dan_Su_Dung_UnlockVocab.docx`, `UnlockVocab.apk` `4,236,457 bytes`).
 
 ---
